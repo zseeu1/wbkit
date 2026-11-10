@@ -1,0 +1,85 @@
+/* wbkit · tokens · 账本（Ledger）· 品牌绿 oklch hue 172 · 系统字体（沙盒无网络） */
+:root {
+  color-scheme: light;
+
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px;
+  --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px;
+
+  --text-xs: 0.75rem; --text-sm: 0.8125rem; --text-md: 0.875rem; --text-lg: 1rem;
+  --text-xl: 1.25rem; --text-2xl: 1.75rem; --text-3xl: 2.5rem;
+  --text-display-s: 1.5rem; --text-display: 2.25rem;
+  --text-section: 1.0625rem; --text-title: 0.9375rem;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+
+  --container: 1280px; --gutter: 32px; --gap-columns: 24px;
+  --z-base: 1; --z-raised: 10; --z-sticky-nav: 300; --z-tooltip: 600;
+
+  /* 纸与墨：中性色全部朝品牌绿（hue 172）偏一点，不用纯灰 */
+  --color-paper: oklch(97.2% 0.007 172);
+  --color-paper-2: oklch(94% 0.010 172);
+  --color-paper-3: oklch(99.2% 0.004 172);
+  --color-sheet: oklch(99.6% 0.003 172);
+  --color-ink: oklch(21% 0.016 172);
+  --color-ink-2: oklch(33% 0.014 172);
+  --color-muted: oklch(50% 0.014 172);
+  --color-rule: oklch(85% 0.011 172);
+  --color-rule-2: oklch(38% 0.016 172);
+
+  --color-accent: oklch(55% 0.105 172);
+  --color-accent-2: oklch(46% 0.098 172);
+  --color-accent-ink: oklch(99% 0.003 172);
+  --color-focus: oklch(55% 0.135 172);
+  --color-warn: oklch(58% 0.135 62);
+  --color-warn-2: oklch(50% 0.125 62);
+
+  --font-display: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --font-body: var(--font-display);
+  --font-figure: ui-monospace, "SF Mono", SFMono-Regular, Menlo, "Cascadia Mono", monospace;
+
+  --radius-card: 0px; --radius-control: 3px; --radius-pill: 999px;
+  --rule-hair: 1px; --rule-bar: 2px;
+  --tracking-display: -0.02em; --display-weight: 600;
+}
+
+/* 深色：由 <html data-theme> 决定；未设置时跟随系统 */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-paper: oklch(15.5% 0.010 172);
+  --color-paper-2: oklch(19.5% 0.012 172);
+  --color-paper-3: oklch(23% 0.012 172);
+  --color-sheet: oklch(18% 0.011 172);
+  --color-ink: oklch(95% 0.006 172);
+  --color-ink-2: oklch(84% 0.008 172);
+  --color-muted: oklch(66% 0.011 172);
+  --color-rule: oklch(31% 0.012 172);
+  --color-rule-2: oklch(55% 0.012 172);
+  --color-accent: oklch(74% 0.125 172);
+  --color-accent-2: oklch(82% 0.115 172);
+  --color-accent-ink: oklch(18% 0.020 172);
+  --color-focus: oklch(78% 0.140 172);
+  --color-warn: oklch(76% 0.135 62);
+  --color-warn-2: oklch(68% 0.130 62);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-paper: oklch(15.5% 0.010 172);
+    --color-paper-2: oklch(19.5% 0.012 172);
+    --color-paper-3: oklch(23% 0.012 172);
+    --color-sheet: oklch(18% 0.011 172);
+    --color-ink: oklch(95% 0.006 172);
+    --color-ink-2: oklch(84% 0.008 172);
+    --color-muted: oklch(66% 0.011 172);
+    --color-rule: oklch(31% 0.012 172);
+    --color-rule-2: oklch(55% 0.012 172);
+    --color-accent: oklch(74% 0.125 172);
+    --color-accent-2: oklch(82% 0.115 172);
+    --color-accent-ink: oklch(18% 0.020 172);
+    --color-focus: oklch(78% 0.140 172);
+    --color-warn: oklch(76% 0.135 62);
+    --color-warn-2: oklch(68% 0.130 62);
+  }
+}

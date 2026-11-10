@@ -1,0 +1,31 @@
+[
+ {
+  "mode": "redesign",
+  "depth": "full",
+  "scope": "app",
+  "shape": "account register (ledger)",
+  "theme": "almanac material, brand green kept",
+  "axes": "light/grotesk-sans/cool",
+  "hero": "none (app screen)",
+  "nav": "kept, one row, tab strip right",
+  "footer": "kept, one note line",
+  "imagery": "none",
+  "photos": 0,
+  "entry": "wbkit page",
+  "fingerprint": "app/ledger/tabular",
+  "sections": [
+   "header",
+   "snapshot",
+   "totals",
+   "account list",
+   "controls",
+   "task table",
+   "transfer",
+   "footer"
+  ],
+  "signature": "balances set as ledger totals in mono",
+  "waived": [],
+  "prompt": "redesign wbkit account page into a ledger-style admin screen",
+  "date": "2026-11-10"
+ }
+]
