@@ -1,5 +1,16 @@
 # 更新记录
 
+## v0.5.12
+
+**新增：删除账号（工具 + 页面）**
+
+- 新增 `wbkit_pool --action delete`：按账号键精确删，或按完整 uid 删（同一 uid 跨 `workbuddy` / `codebuddy` 两套前缀一起清）。`uid` 在 delete 里是完整匹配，不做前缀模糊匹配，避免误删
+- 删除同时清理 `workbuddy-pool/state.json`、`wbkit-checkin.json`、`actions.json`、`tasks-accounts.json` 里记着它的条目，`history.json` 保留；`plugin-auth.json` 写入前自动留 `.pool.bak` 备份，删后宿主自动重启刷新账号列表
+- 页面账号卡动作行最右、紧凑行展开区「登录态」那行加「删除」按钮：两段确认（点一下变「确认删除」，4 秒内再点才生效，超时复原），提交后宿主自动重启
+- 修：`lib/actions.mjs` 的签到即时回写因 `STATE_FILE` 未导入一直没生效（被 `try/catch` 静默吞掉）
+- README 截图按当前版面重拍（含删除按钮）
+- 测试 83 条（新增 `test/remove.test.mjs` 6 条：精确删除、跨前缀同 uid、不模糊匹配、缺参数、状态清理、页面 pendingDelete 去重）
+
 ## v0.5.11
 
 **修：国际版账号积分余额恒显示 100 / 100**
