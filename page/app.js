@@ -196,6 +196,47 @@ async function triggerAction(a, action) {
   } catch {}
 }
 
+// 删除：面板沙盒不保证 confirm 弹得出来，改成按钮自己两段确认——
+// 第一下变「确认删除」，4 秒内再点才提交，超时复原。
+async function triggerDelete(a) {
+  try {
+    const opts = (await magpie.options.get()) || {}
+    await magpie.options.set({ ...opts, pendingDelete: { at: Date.now(), key: a.key || a.uid } })
+    setTimeout(() => { try { location.reload() } catch {} }, 10000)
+  } catch {}
+}
+
+function deleteButton(a, { compact = false } = {}) {
+  const btn = el('button', compact ? 'btn ghost c-act del' : 'btn ghost del', '删除')
+  btn.type = 'button'
+  if (compact) btn.style.marginLeft = 'auto'
+  else btn.style.cssText = 'font-size:12px;padding:5px 12px;border-radius:8px;margin-left:auto'
+  let armed = false
+  let timer = 0
+  const reset = () => {
+    armed = false
+    clearTimeout(timer)
+    btn.classList.remove('armed')
+    btn.textContent = '删除'
+  }
+  btn.onclick = (e) => {
+    e.stopPropagation()
+    if (!a.key && !a.uid) return
+    if (!armed) {
+      armed = true
+      btn.textContent = '确认删除'
+      btn.classList.add('armed')
+      timer = setTimeout(reset, 4000)
+      return
+    }
+    clearTimeout(timer)
+    btn.disabled = true
+    btn.textContent = '已提交'
+    triggerDelete(a)
+  }
+  return btn
+}
+
 function accountCard(a) {
   const card = el('article', 'card')
   const head = el('div', 'card-top')
@@ -240,6 +281,7 @@ function accountCard(a) {
     }
     acts.append(btn)
   }
+  acts.append(deleteButton(a))
   card.append(head, hero, el('div', 'sect-label', '积分包 · 前 5'), packList, tokenLine, acts)
   return card
 }
@@ -354,7 +396,9 @@ function compactRow(a, initialOpen = false) {
   const left = el('div', 'c-col')
   const dExp = days(a.expiresAt)
   const acct = sec('登录态')
-  acct.append(kv(el('span', null, a.expiresAt ? `到期 ${md(a.expiresAt)}` : '到期 —'), el('span', 'c-muted', dExp != null ? `剩 ${dExp} 天` : '')))
+  const expRow = kv(el('span', null, a.expiresAt ? `到期 ${md(a.expiresAt)}` : '到期 —'), el('span', 'c-muted', dExp != null ? `剩 ${dExp} 天` : ''))
+  expRow.append(deleteButton(a, { compact: true }))
+  acct.append(expRow)
   if (a.regionLabel || a.domain) acct.append(kv(el('span', 'c-muted', [a.regionLabel, a.domain].filter(Boolean).join(' · '))))
   left.append(acct)
 

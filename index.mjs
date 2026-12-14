@@ -15,6 +15,7 @@ import { maybeCheckin, consumePending } from './lib/schedule.mjs'
 import { maybeTravel, consumePendingTravel } from './lib/pet.mjs'
 import { consumePendingImport, consumePendingExport } from './lib/transfer.mjs'
 import { consumePendingAction, runAutoTasks } from './lib/actions.mjs'
+import { consumePendingDelete } from './lib/remove.mjs'
 
 const log = (...a) => console.log('[wbkit]', ...a)
 
@@ -115,6 +116,14 @@ export const WorkBuddyKit = async (input, options) => {
   await adoptTick(input)
   await transferTick(opts)
   const backgroundInit = async () => {
+    // 删除先跑：被删的账号不该再进签到/自动任务；删完已安排退出，别继续跑
+    try {
+      const del = consumePendingDelete(opts)
+      if (del?.pending) {
+        log(`delete: ${del.ok ? `已删 ${(del.removed ?? []).map((x) => x.key).join(', ')}` : del.error}`)
+        if (del.ok) return
+      }
+    } catch (e) { log('delete failed:', e?.message ?? e) }
     try {
       const act = await consumePendingAction(opts)
       if (act?.pending) log(`action(${act.action}): ${act.result?.message ?? act.result?.ok}`)
@@ -141,4 +150,4 @@ export const WorkBuddyKit = async (input, options) => {
 }
 
 // 给测试和 CLI 用；不是插件函数，magpie 不会调用它。
-export const _internal = { refreshPage, checkinTick, travelTick, transferTick, adoptTick, consumePendingAction, runAutoTasks }
+export const _internal = { refreshPage, checkinTick, travelTick, transferTick, adoptTick, consumePendingAction, consumePendingDelete, runAutoTasks }
