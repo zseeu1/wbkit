@@ -1,5 +1,14 @@
 # 更新记录
 
+## v0.5.13
+
+**修：国际版积分读取超时（代理环境下页面显示「读不到积分」）**
+
+- 国际版积分改用 WorkBuddy 客户端当前的接口：先 `get-user-resource-summary` 拿 `Packages[].PackageCode`，再用它请求 `get-user-resource-paid-packages` / `get-user-resource-free-packages` 拿逐包明细；旧 `get-user-resource` 保留作回退
+- 积分请求超时从 15 秒提到 20 秒，网络超时/连接错误自动重试一次（代理切换或启动瞬间的一次抖动不再直接判失败）
+- 失败结果不再写进 60 秒缓存，只有成功才缓存
+- 测试 87 条（新增 `test/quota-new.test.mjs` 4 条：新接口汇总、旧接口回退、超时重试且失败不缓存、401 标记账号）
+
 ## v0.5.12
 
 **新增：删除账号（工具 + 页面）**
