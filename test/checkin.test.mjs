@@ -22,3 +22,18 @@ test('验证码与无活动分开报', () => {
 test('其它错误 → failed', () => {
   assert.equal(classify({ status: 500, json: { msg: 'boom' } }).outcome, 'failed')
 })
+
+test('国际版签到：streak_days 与「今天已签到」都能认', () => {
+  const ok = classify({ status: 200, json: { code: 0, data: { credit: 75, streak_days: 2 } } })
+  assert.equal(ok.outcome, 'claimed')
+  assert.equal(ok.credit, 75)
+  assert.equal(ok.streak, 2)
+  const already = classify({ status: 400, json: { code: 10001, msg: '今天已签到，请明天再来' } })
+  assert.equal(already.outcome, 'done')
+})
+
+test('未知 provider 仍是 inactive，国际版不再被拦', async () => {
+  const { checkinFor } = await import('../lib/checkin.mjs')
+  const r = await checkinFor('trae-cn', async () => ({ access: 'x' }), {})
+  assert.equal(r.outcome, 'inactive')
+})

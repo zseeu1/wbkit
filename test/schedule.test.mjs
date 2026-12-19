@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { beijingNow, consumePending, checkinSummary } from '../lib/schedule.mjs'
+import { beijingNow, consumePending, checkinSummary, journalDoneOn } from '../lib/schedule.mjs'
 
 const dir = mkdtempSync(join(tmpdir(), 'wbkit-sched-'))
 
@@ -35,4 +35,36 @@ test('摘要给出日期、最近一次与每个账号的结果', () => {
   assert.equal(s.doneOn, '2026-10-28')
   assert.equal(s.accounts[0].accountId, '账号A')
   assert.equal(s.accounts[0].outcome, 'done')
+})
+
+test('journalDoneOn 按 provider 读国际版签到记录', () => {
+  const file = join(dir, 'plugin-checkin.json')
+  const cnKey = ['workbuddy', 'workbuddy'].join('|')
+  const intlKey = ['workbuddy-ai', 'workbuddy-ai'].join('|')
+  writeFileSync(file, JSON.stringify({
+    [cnKey]: { day: '2026-12-19', outcome: 'claimed' },
+    [intlKey]: { day: '2026-12-19', at: '2026-12-19T00:00:50+08:00', outcome: 'claimed', credit: 75 },
+  }))
+  assert.equal(journalDoneOn('workbuddy-ai', '2026-12-19', file, 'workbuddy-ai'), true)
+  assert.equal(journalDoneOn('workbuddy-ai', '2026-12-18', file, 'workbuddy-ai'), false)
+  assert.equal(journalDoneOn('workbuddy', '2026-12-19', file), true)
+  // 国际版账号不能拿国内键顶数
+  assert.equal(journalDoneOn('other', '2026-12-19', file, 'workbuddy-ai'), false)
+})
+
+test('view 的 journalRow 支持国际版 provider|key 并带出积分', async () => {
+  const { journalRow } = await import('../lib/view.mjs')
+  const intlKey = ['workbuddy-ai', 'workbuddy-ai'].join('|')
+  const cnKey = ['workbuddy', 'workbuddy'].join('|')
+  const data = {
+    [intlKey]: { day: '2026-12-19', at: '2026-12-19T00:00:50.035208+08:00', outcome: 'claimed', credit: 75 },
+    [cnKey]: { day: '2026-12-19', at: '2026-12-19T00:01:00+08:00', outcome: 'claimed', credit: 100 },
+  }
+  const intl = journalRow(data, 'workbuddy-ai', 'workbuddy-ai')
+  assert.equal(intl.outcome, 'claimed')
+  assert.equal(intl.credit, 75)
+  assert.equal(intl.at, Date.parse('2026-12-19T00:00:50.035208+08:00'))
+  const cn = journalRow(data, 'workbuddy', 'workbuddy')
+  assert.equal(cn.credit, 100)
+  assert.equal(journalRow(data, 'missing', 'workbuddy-ai'), null)
 })

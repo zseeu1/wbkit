@@ -1,5 +1,16 @@
 # 更新记录
 
+## v0.5.14
+
+**修：国际版签到状态读不到、页面点击签到无效**
+
+- 签到记录按 `<provider>|<账号键>` 查：国际版插件签到写在 `plugin-checkin.json` 的 `workbuddy-ai|workbuddy-ai`，之前只查 `workbuddy|<key>` 所以永远显示未签到
+- 国际版接入 `POST https://www.workbuddy.ai/v2/billing/meter/daily-checkin`；`checkinFor` 放开 `workbuddy-ai`，点击签到按账号自动选 provider（不再硬编码 `workbuddy`）
+- 识别国际版响应字段 `streak_days` 与「今天已签到，请明天再来」（→ done）
+- 自动签到/「立即签到」账号列表纳入国际版；magpie 插件钩子当天已签的（按 provider 查）直接标已签到，不重复请求
+- 手动签到回写 `wbkit-checkin.json` 时记下实际积分
+- 测试 91 条（新增国际版 classify、未知 provider、journal 按 provider 查询、journalRow 带积分 4 条）
+
 ## v0.5.13
 
 **修：国际版积分读取超时（代理环境下页面显示「读不到积分」）**
