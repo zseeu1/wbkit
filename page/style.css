@@ -613,7 +613,7 @@ body {
 .c-bal-sub { font-size: 11px; color: var(--muted); white-space: nowrap; }
 .c-bal-meter { height: 5px; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin-top: 4px; width: 100%; min-width: 96px; }
 .c-bal-meter span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--green)); }
-.c-dots { display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
+.c-dots { display: flex; gap: 6px; align-items: center; justify-content: flex-end; min-width: 50px; }
 .c-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
 .c-dot.ok { background: var(--green); }
 .c-dot.warn { background: var(--orange); }
