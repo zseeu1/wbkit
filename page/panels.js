@@ -11,6 +11,10 @@
   const mp = globalThis.magpie
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = String(text); return e }
+  const isIntl = (a) => a?.provider === 'workbuddy-ai' || a?.region === 'intl'
+  // 成长任务与猫猫旅行都只对国内版账号生效；只有国际版账号时整块隐藏
+  const hasCn = (V.accounts || []).some((a) => !isIntl(a))
+  if (!hasCn) { travelPanel.hidden = true; return }
 
   // ---- 成长任务每日自动（与签到/旅行统一的 control 面板）----
   const auto = V.panel || {}
@@ -18,7 +22,7 @@
   autoPanel.innerHTML = `
     <div class="ctl-left">
       <span class="ctl-title">成长任务</span>
-      <span class="ctl-sub">${auto.autoTasks ? `已开，每天 ${esc(auto.taskAt || '09:10')}（±5 分钟防风控）` : '关（打开后到点自动对所有账号跑一轮成长任务）'}</span>
+      <span class="ctl-sub">${auto.autoTasks ? `已开，每天 ${esc(auto.taskAt || '09:10')}（±5 分钟防风控）` : '关（打开后到点自动对所有国内版账号跑一轮成长任务）'}</span>
     </div>
     <div class="ctl-right ctl-row">
       <label class="time">
@@ -42,7 +46,7 @@
       if (mp?.options?.get && mp?.options?.set) {
         const cur = (await mp.options.get()) || {}
         await mp.options.set({ ...cur, autoTasks: !!autoCb.checked, taskAt: autoAt.value || '09:10' })
-        if (autoSub) autoSub.textContent = autoCb.checked ? `已开，每天 ${autoAt.value || '09:10'}（±5 分钟防风控）` : '关（打开后到点自动对所有账号跑一轮成长任务）'
+        if (autoSub) autoSub.textContent = autoCb.checked ? `已开，每天 ${autoAt.value || '09:10'}（±5 分钟防风控）` : '关（打开后到点自动对所有国内版账号跑一轮成长任务）'
       }
     } catch {} finally { saving = false }
   }
@@ -50,7 +54,7 @@
   autoAt?.addEventListener('change', saveAuto)
 
   // ---- 任务进度表（成长任务面板下方）----
-  const withTasks = (V.accounts || []).filter((a) => a.taskStats && a.taskStats.total > 0)
+  const withTasks = (V.accounts || []).filter((a) => !isIntl(a) && a.taskStats && a.taskStats.total > 0)
   if (withTasks.length) {
     const rows = withTasks.map((a) => {
       const st = a.taskStats

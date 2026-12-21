@@ -29,10 +29,15 @@ test('快照按账号列出、分区、健康状态，且不含令牌', async ()
   // 社区插件登录的账号也在列表里：桌面登录用账号名，API key 只露尾四位
   const desktop = view.accounts.find((a) => a.uid === 'u4')
   const api = view.accounts.find((a) => a.kind === 'api')
+  const intl = view.accounts.find((a) => a.uid === 'u3')
   assert.equal(desktop.label, '桌面账号')
   assert.equal(desktop.kind, 'desktop')
   assert.equal(api.kind, 'api')
   assert.equal(api.label, 'API key ·abcd')
+  assert.equal(intl.provider, 'workbuddy-ai')
+  // 国际版没有国内成长任务与猫猫旅行：快照不应带任务数据
+  assert.equal(intl.taskStats, undefined)
+  assert.equal(intl.tasks, undefined)
   const text = JSON.stringify(view)
   for (const secret of ['"A"', '"B"', '"C"', '"R2"', '"R3"', 'access', 'sk-workbuddy-secret-abcd']) {
     assert.equal(text.includes(secret), false, `快照里不应该出现 ${secret}`)

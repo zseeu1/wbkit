@@ -140,6 +140,10 @@ function actionZh(a) {
 const QUOTA_ONLY_KINDS = new Set(['api', 'desktop'])
 const quotaOnlyError = (a) => !!(a?.error && QUOTA_ONLY_KINDS.has(a.kind))
 
+// 国际版只有签到：没有国内成长任务中心，也没有猫猫旅行。
+const isIntl = (a) => a?.provider === 'workbuddy-ai' || a?.region === 'intl'
+const accountActions = (a) => (isIntl(a) ? ['checkin'] : ['checkin', 'travel', 'growth'])
+
 function healthPill(a) {
   if (quotaOnlyError(a)) return { cls: '', text: a.kind === 'api' ? 'API key' : '桌面登录' }
   if (a.kind === 'none') return { cls: 'warn', text: '登录态缺失' }
@@ -292,7 +296,7 @@ function accountCard(a) {
   }
 
   const acts = el('div', 'card-actions')
-  for (const action of ['checkin', 'travel', 'growth']) {
+  for (const action of accountActions(a)) {
     const st = actionStateFor(a, action)
     const btn = el('button', 'btn ghost card-act', st.label)
     btn.type = 'button'
@@ -383,19 +387,21 @@ function compactRow(a, initialOpen = false) {
   addDot(hCls, quotaOnlyError(a) ? '不显示余额' : a.error ? '登录异常' : a.health === 'ok' ? '可用' : a.healthNote || '待实测')
   const signed = checkedToday(a)
   addDot(signed ? 'ok' : '', signed ? '已签到' : '未签到')
-  const gs = growthState(a)
-  const tsDot = a.taskStats
-  addDot(
-    gs.done ? 'ok' : gs.progress ? 'warn' : '',
-    gs.done
-      ? (tsDot && tsDot.manual ? `成长完成，另有 ${tsDot.manual} 项需本人完成` : '成长完成')
-      : tsDot
-        ? `成长 ${tsDot.autoDone ?? tsDot.done}/${tsDot.autoTotal ?? tsDot.total}${tsDot.manual ? `，需本人 ${tsDot.manual}` : ''}`
-        : '无成长任务',
-  )
-  const tvDot = travelRowOf(a)
-  const travelCls = tvDot?.state === 'traveling' ? 'ok' : tvDot?.dailyLimitReached ? 'ok' : ''
-  addDot(travelCls, tvDot?.state === 'traveling' ? '旅行中' : tvDot?.dailyLimitReached ? '今日已达上限' : '可旅行')
+  if (!isIntl(a)) {
+    const gs = growthState(a)
+    const tsDot = a.taskStats
+    addDot(
+      gs.done ? 'ok' : gs.progress ? 'warn' : '',
+      gs.done
+        ? (tsDot && tsDot.manual ? `成长完成，另有 ${tsDot.manual} 项需本人完成` : '成长完成')
+        : tsDot
+          ? `成长 ${tsDot.autoDone ?? tsDot.done}/${tsDot.autoTotal ?? tsDot.total}${tsDot.manual ? `，需本人 ${tsDot.manual}` : ''}`
+          : '无成长任务',
+    )
+    const tvDot = travelRowOf(a)
+    const travelCls = tvDot?.state === 'traveling' ? 'ok' : tvDot?.dailyLimitReached ? 'ok' : ''
+    addDot(travelCls, tvDot?.state === 'traveling' ? '旅行中' : tvDot?.dailyLimitReached ? '今日已达上限' : '可旅行')
+  }
 
   const chev = el('button', 'c-chevron')
   chev.type = 'button'
@@ -484,22 +490,26 @@ function compactRow(a, initialOpen = false) {
   ckSec.append(el('div', 'c-muted', checkedToday(a) ? (ckAt ? `上次签到 · ${md(ckAt)}` : '今天已签到') : '今天还没签到'))
   right.append(ckSec)
 
-  const ts = a.taskStats
-  const gr = secAct('成长', 'growth')
-  gr.append(kv(
-    el('span', null, ts ? `任务 ${ts.autoDone ?? ts.done}/${ts.autoTotal ?? ts.total}` : a.tasksError ? '读取失败' : '暂无任务快照'),
-    el('span', 'c-muted', ts ? `进行中 ${ts.active}，待接取 ${ts.notAccepted}${ts.manual ? `，需本人 ${ts.manual}` : ''}` : ''),
-  ))
-  for (const t of (a.tasks || []).filter((x) => !(x.target > 0 && x.current >= x.target)).slice(0, 3)) {
-    const trow = el('div', 'c-task-row')
-    trow.append(el('span', 'c-task-name', t.title))
-    if (t.manual) trow.append(el('span', 'c-manual', '需本人'))
-    trow.append(el('span', 'c-task-meta', `${t.current}/${t.target}${t.reward ? ` · +${t.reward}` : ''}`))
-    gr.append(trow)
-  }
-  right.append(gr)
+  if (isIntl(a)) {
+    right.append(el('div', 'c-muted', '国际版没有成长任务和猫猫旅行'))
+  } else {
+    const ts = a.taskStats
+    const gr = secAct('成长', 'growth')
+    gr.append(kv(
+      el('span', null, ts ? `任务 ${ts.autoDone ?? ts.done}/${ts.autoTotal ?? ts.total}` : a.tasksError ? '读取失败' : '暂无任务快照'),
+      el('span', 'c-muted', ts ? `进行中 ${ts.active}，待接取 ${ts.notAccepted}${ts.manual ? `，需本人 ${ts.manual}` : ''}` : ''),
+    ))
+    for (const t of (a.tasks || []).filter((x) => !(x.target > 0 && x.current >= x.target)).slice(0, 3)) {
+      const trow = el('div', 'c-task-row')
+      trow.append(el('span', 'c-task-name', t.title))
+      if (t.manual) trow.append(el('span', 'c-manual', '需本人'))
+      trow.append(el('span', 'c-task-meta', `${t.current}/${t.target}${t.reward ? ` · +${t.reward}` : ''}`))
+      gr.append(trow)
+    }
+    right.append(gr)
 
-  right.append(secAct('猫猫旅行', 'travel'))
+    right.append(secAct('猫猫旅行', 'travel'))
+  }
 
   grid.append(left, right)
   inner.append(grid)
@@ -540,8 +550,8 @@ function paintAccounts() {
   host.className = density === 'compact' ? 'rows' : 'cards'
   if (density === 'card' && firstPaint) host.classList.add('animate-in')
   const hint = document.getElementById('density-hint')
-  if (hint) hint.textContent = density === 'compact' ? '状态点：健康 · 签到 · 成长 · 旅行' : ''
   if (!rows.length) {
+    if (hint) hint.textContent = ''
     const empty = el('div', 'empty')
     const filtered = tab !== 'all' && (V?.accounts?.length ?? 0) > 0
     const tabLabel = TABS.find((t) => t.id === tab)?.label || tab
@@ -552,6 +562,18 @@ function paintAccounts() {
     host.append(empty)
     firstPaint = false
     return
+  }
+  if (hint) {
+    if (density !== 'compact') hint.textContent = ''
+    else {
+      const anyIntl = rows.some(isIntl)
+      const anyCn = rows.some((a) => !isIntl(a))
+      hint.textContent = !anyCn
+        ? '状态点：健康 · 签到'
+        : anyIntl
+          ? '状态点：健康 · 签到 · 成长 · 旅行（国际版仅前两项）'
+          : '状态点：健康 · 签到 · 成长 · 旅行'
+    }
   }
   rows.forEach((a, i) => {
     if (density === 'compact') {
@@ -578,13 +600,14 @@ function paintControl() {
   if (ck.at) time.value = ck.at
   const isOn = ck.enabled === true
 
-  const signed = accounts().filter((a) => checkedToday(a)).length
-  const total = accounts().length
+  const all = V?.accounts ?? []
+  const signed = all.filter((a) => checkedToday(a)).length
+  const total = all.length
   const base = isOn ? `已开，${ck.at}（±3 分钟防风控）` : '关'
   sub.textContent = total ? `${base}。今天已签 ${signed}/${total}` : base
   // 每个账号一行状态：原生插件 / 插件钩子签过也算，不用 wbkit 自己跑过
   rows.replaceChildren()
-  for (const a of accounts()) {
+  for (const a of all) {
     const ckRow = checkinRowOf(a)
     const ok = checkedToday(a)
     const line = el('span', 'ck-acc')
@@ -628,7 +651,8 @@ function paintTravel() {
 
   toggle.checked = tv.enabled === true
   every.value = String(tv.everyMin || 30)
-  sub.textContent = tv.enabled ? `已开，每 ${tv.everyMin} 分钟（±20%）` : '关'
+  const scope = (V?.accounts ?? []).some(isIntl) ? ' · 仅国内版账号' : ''
+  sub.textContent = (tv.enabled ? `已开，每 ${tv.everyMin} 分钟（±20%）` : '关') + scope
   rows.replaceChildren()
 
   const save = async (patch) => {
@@ -763,12 +787,11 @@ async function boot() {
   paintAccounts()
   // 没有账号时，签到与旅行没有意义，只留导入入口
   const hasAccounts = (V?.accounts?.length ?? 0) > 0
+  const hasCnAccounts = (V?.accounts ?? []).some((a) => !isIntl(a))
   document.getElementById('control').hidden = !hasAccounts
-  document.getElementById('travel').hidden = !hasAccounts
-  if (hasAccounts) {
-    paintControl()
-    paintTravel()
-  }
+  document.getElementById('travel').hidden = !hasCnAccounts
+  if (hasAccounts) paintControl()
+  if (hasCnAccounts) paintTravel()
   paintTransfer()
   paintFooter()
 }
