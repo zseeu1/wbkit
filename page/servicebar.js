@@ -17,14 +17,19 @@
   if (!host) return
 
   const bar = document.createElement('section')
-  bar.style.cssText =
-    'margin:10px 0 4px;padding:10px 14px;border:1px solid #d7e9e4;border-radius:12px;background:#f3fbf8;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between'
+  bar.className = 'snapshot'
   bar.innerHTML = `
-    <div style="font-size:12px;color:#5b7a72">快照时间：<b data-gen style="color:#0f3d33">${escapeHtml(generated)}</b>
-      <span style="margin-left:8px;color:#8aa39b">页面只读快照，点刷新重新生成</span></div>
-    <button data-refresh style="border:0;border-radius:9px;background:#0f9c78;color:#fff;padding:7px 14px;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px"><span class="spin" data-spin hidden></span><span data-label>刷新</span></button>`
+    <div class="snapshot-info">
+      <span>快照时间</span>
+      <strong data-gen></strong>
+      <span class="snapshot-hint">页面只读快照，点刷新重新生成</span>
+    </div>
+    <button type="button" class="btn snapshot-refresh" data-refresh>
+      <span class="spin" data-spin hidden></span><span data-label>刷新</span>
+    </button>`
   host.insertAdjacentElement('afterend', bar)
   const genEl = bar.querySelector('[data-gen]')
+  if (genEl) genEl.textContent = generated
   const btn = bar.querySelector('[data-refresh]')
   const spin = bar.querySelector('[data-spin]')
   const label = bar.querySelector('[data-label]')
@@ -32,8 +37,6 @@
     if (spin) spin.hidden = !busy
     if (label) label.textContent = busy ? '刷新中…' : '刷新'
     if (btn) btn.disabled = busy
-    if (btn) btn.style.opacity = busy ? '0.75' : ''
-    if (btn) btn.style.cursor = busy ? 'default' : 'pointer'
   }
 
   btn?.addEventListener('click', async () => {
@@ -52,8 +55,4 @@
       if (genEl) genEl.textContent = '刷新失败：' + (e?.message ?? e)
     }
   })
-
-  function escapeHtml(s) {
-    return String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
-  }
 })()

@@ -4,12 +4,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>wbkit</title>
-    <link rel="stylesheet" href="style.css?v=20261214-1" />
+    <link rel="stylesheet" href="style.css?v=20261221-1" />
     <script src="_magpie/bridge.js"></script>
     <script src="data.js"></script>
-    <script src="app.js?v=20261214-1" defer></script>
-    <script src="panels.js?v=20261112-1" defer></script>
-    <script src="servicebar.js?v=20261112-1" defer></script>
+    <script src="app.js?v=20261221-1" defer></script>
+    <script src="panels.js?v=20261221-1" defer></script>
+    <script src="servicebar.js?v=20261221-1" defer></script>
   </head>
   <body>
     <header class="top">
@@ -29,7 +29,7 @@
       <div class="list-head">
         <h2>账号 <span class="count" id="count">0</span></h2>
         <div class="list-tools">
-          <span class="stamp" id="stamp"></span>
+          <span class="density-hint" id="density-hint"></span>
           <div class="density" id="density" role="group" aria-label="显示密度"></div>
         </div>
       </div>
@@ -43,7 +43,7 @@
         <div class="ctl-accounts" id="ck-accounts"></div>
       </div>
       <div class="ctl-right ctl-row">
-        <button type="button" class="btn" id="ck-now">立即签到</button>
+        <button type="button" class="btn primary" id="ck-now">立即签到</button>
         <label class="time" id="ck-time-w">
           <input type="time" id="ck-time" value="09:05" />
           <span>±3 分</span>
@@ -92,7 +92,7 @@
 
     <footer class="foot">
       <p class="foot-note">
-        余额与积分包为官方实时数据，快照 <span id="fetched">—</span> 更新；签到由上方开关控制，
+        余额与积分包来自官方接口，快照在顶部刷新时重新生成；签到由上方开关控制，
         magpie 在那之后的一次加载或查余额时执行。明细用 <code>wbkit_usage</code>，成长计划用 <code>wbkit_growth</code>，
         批量导入用 <code>wbkit_pool</code>。
       </p>

@@ -34,6 +34,7 @@ const DENSITY = [
   { id: 'compact', label: '紧凑', icon: '☰' },
 ]
 let density = 'card'
+let firstPaint = true
 
 const TABS = [
   { id: 'all', label: '全部' },
@@ -68,6 +69,8 @@ function paintTabs() {
   for (const t of TABS) {
     const b = el('button', `seg-btn${t.id === tab ? ' on' : ''}`, t.label)
     b.type = 'button'
+    b.setAttribute('role', 'tab')
+    b.setAttribute('aria-selected', String(t.id === tab))
     b.onclick = () => {
       tab = t.id
       paintTabs()
@@ -97,9 +100,9 @@ function paintOverview() {
     ? `${days(soonest)} 天后 · ${soonWho.join(' / ') || '未知账号'} ${num(soonBal)} 积分`
     : '无临期积分'
   const cells = [
-    { k: '可用积分', v: num(Math.round(balance * 100) / 100), sub: size ? `/ ${num(size)}` : '' },
+    { k: '可用积分', v: num(Math.round(balance * 100) / 100), sub: size ? `总量 ${num(size)}` : '' },
     { k: '账号', v: String(rows.length), sub: `可用 ${rows.filter((a) => a.health === 'ok').length}` },
-    { k: '最近作废', v: soonest ? md(soonest) : '—', sub: soonSub },
+    { k: '最早到期', v: soonest ? md(soonest) : '—', sub: soonSub },
   ]
   for (const c of cells) {
     const box = el('div', 'ov')
@@ -131,6 +134,18 @@ function packageRow(p) {
 
 function actionZh(a) {
   return { checkin: '签到', travel: '旅行', growth: '成长', auto: '自动成长' }[a] || a
+}
+
+// API key / 桌面登录本来就没有可查询的余额接口：a.error 里只是说明，不是登录失效。
+const QUOTA_ONLY_KINDS = new Set(['api', 'desktop'])
+const quotaOnlyError = (a) => !!(a?.error && QUOTA_ONLY_KINDS.has(a.kind))
+
+function healthPill(a) {
+  if (quotaOnlyError(a)) return { cls: '', text: a.kind === 'api' ? 'API key' : '桌面登录' }
+  if (a.kind === 'none') return { cls: 'warn', text: '登录态缺失' }
+  if (a.error || a.health === 'error') return { cls: 'warn', text: '登录异常' }
+  if (a.health === 'ok') return { cls: 'ok', text: '可用' }
+  return { cls: 'warn', text: a.healthNote || '待实测' }
 }
 
 // 今天是否已签到：已签到时不再显示「签到」按钮，避免和状态胶囊重复
@@ -209,8 +224,6 @@ async function triggerDelete(a) {
 function deleteButton(a, { compact = false } = {}) {
   const btn = el('button', compact ? 'btn ghost c-act del' : 'btn ghost del', '删除')
   btn.type = 'button'
-  if (compact) btn.style.marginLeft = 'auto'
-  else btn.style.cssText = 'font-size:12px;padding:5px 12px;border-radius:8px;margin-left:auto'
   let armed = false
   let timer = 0
   const reset = () => {
@@ -247,33 +260,43 @@ function accountCard(a) {
   names.append(el('span', 'sub', [a.regionLabel, a.domain].filter(Boolean).join(' · ')))
   who.append(names)
   const flags = el('div', 'flags')
-  flags.append(el('span', `pill ${a.error || a.health === 'error' ? 'warn' : a.health === 'ok' ? 'ok' : 'warn'}`, a.error ? '登录异常' : a.health === 'ok' ? '可用' : a.healthNote || '待实测'))
+  const hp = healthPill(a)
+  flags.append(el('span', `pill ${hp.cls}`, hp.text))
   head.append(who, flags)
 
   const hero = el('div', 'balance')
-  hero.append(el('span', 'balance-v', a.error ? '—' : num(a.balance)))
   const packs = a.packagesTotal ?? a.packages?.length ?? 0
-  hero.append(el('span', 'balance-k', a.error ? a.error : `${packs} 个积分包`))
-  if (a.fetchedAt) hero.append(el('span', 'balance-at', `更新 ${md(a.fetchedAt)}`))
+  const noBalance = a.error && a.balance == null
+  hero.append(el('span', 'balance-v', noBalance ? '—' : num(a.balance)))
+  hero.append(el('span', 'balance-k', quotaOnlyError(a) ? '不显示余额' : noBalance ? '读取失败' : `${packs} 个积分包`))
 
-  const packList = el('div', 'pkgs')
-  if (a.error) packList.append(el('p', 'muted', a.error))
-  else if (!packs) packList.append(el('p', 'muted', '没有可用的积分包'))
-  else for (const p of a.packages.slice(0, 5)) packList.append(packageRow(p))
+  const body = el('div', 'card-body')
+  if (a.error) {
+    body.append(el('p', `notice${quotaOnlyError(a) ? '' : ' warn'}`, a.error))
+  } else {
+    const label = packs > 5 ? `积分包 · 前 5 / 共 ${packs} 个` : packs ? `积分包 · ${packs} 个` : '积分包'
+    body.append(el('div', 'sect-label', label))
+    const packList = el('div', 'pkgs')
+    if (!packs) packList.append(el('p', 'muted', '没有可用的积分包'))
+    else for (const p of a.packages.slice(0, 5)) packList.append(packageRow(p))
+    body.append(packList)
+  }
 
   const tokenLine = el('div', 'token-line')
-  const d = days(a.expiresAt)
-  tokenLine.append(el('span', null, `登录态 ${md(a.expiresAt)}`))
-  if (d != null) tokenLine.append(el('span', `pill ${d <= 7 ? 'warn' : ''}`, `${d} 天`))
+  if (quotaOnlyError(a)) {
+    tokenLine.append(el('span', null, a.kind === 'api' ? 'API key 登录' : '桌面登录（令牌由客户端管理）'))
+  } else {
+    const d = days(a.expiresAt)
+    tokenLine.append(el('span', null, `登录态 ${md(a.expiresAt)}`))
+    if (d != null) tokenLine.append(el('span', `pill ${d <= 7 ? 'warn' : ''}`, d < 0 ? `已过期 ${-d} 天` : `${d} 天`))
+  }
 
   const acts = el('div', 'card-actions')
-  acts.style.cssText = 'display:flex;gap:8px;margin-top:10px;flex-wrap:wrap'
   for (const action of ['checkin', 'travel', 'growth']) {
     const st = actionStateFor(a, action)
-    const btn = el('button', 'btn ghost', st.label)
+    const btn = el('button', 'btn ghost card-act', st.label)
     btn.type = 'button'
     btn.disabled = st.done
-    btn.style.cssText = 'font-size:12px;padding:5px 12px;border-radius:8px'
     if (!st.done) btn.onclick = () => {
       btn.disabled = true
       btn.textContent = '已提交'
@@ -282,7 +305,7 @@ function accountCard(a) {
     acts.append(btn)
   }
   acts.append(deleteButton(a))
-  card.append(head, hero, el('div', 'sect-label', '积分包 · 前 5'), packList, tokenLine, acts)
+  card.append(head, hero, body, tokenLine, acts)
   return card
 }
 
@@ -293,6 +316,7 @@ function paintDensity() {
     const b = el('button', `density-btn${d.id === density ? ' on' : ''}`, d.label)
     b.type = 'button'
     b.title = d.id === 'card' ? '卡片视图' : '紧凑视图：一行一个账号'
+    b.setAttribute('aria-pressed', String(d.id === density))
     b.onclick = () => {
       density = d.id
       paintDensity()
@@ -316,33 +340,47 @@ function compactRow(a, initialOpen = false) {
 
   // 折叠态：余额 + 剩余/总量进度条（展开后不再重复显示）
   const bal = el('div', 'c-bal')
-  const balNum = el('strong', null, a.error ? '—' : num(a.balance))
+  const noBalance = a.error && a.balance == null
+  const balNum = el('strong', null, noBalance ? '—' : num(a.balance))
   const sizeNum = Number(a.size) || 0
-  const balSub = el('span', 'c-bal-sub', sizeNum > 0 ? `/ ${num(sizeNum)}` : `· ${a.packagesTotal ?? 0} 包`)
-  const balMeter = el('div', 'c-bal-meter')
-  const balFill = el('span')
-  const balN = Number(a.balance) || 0
-  const pct = sizeNum > 0 ? Math.max(2, Math.min(100, (balN / sizeNum) * 100)) : (balN > 0 ? 100 : 2)
-  balFill.style.width = `${pct}%`
-  // 快到期的积分类似卡片：进度条末段用即将到期的颜色
-  const soonPkgs = (a.packages || []).filter((p) => tone(p.runsOutAt) !== '')
-  const soonBal = soonPkgs.reduce((s, p) => s + (Number(p.balance ?? p.remain) || 0), 0)
-  if (soonBal > 0 && balN > 0) {
-    const urgent = soonPkgs.some((p) => tone(p.runsOutAt) === 'urgent')
-    const soonColor = urgent ? 'var(--orange)' : 'color-mix(in srgb, var(--green) 55%, var(--orange))'
-    const longShare = Math.max(0, Math.min(100, ((balN - Math.min(soonBal, balN)) / balN) * 100))
-    balFill.style.background = `linear-gradient(90deg, var(--accent) 0%, var(--green) ${longShare}%, ${soonColor} ${longShare}%, ${soonColor} 100%)`
-    balMeter.title = `${num(soonBal)} 积分即将到期`
-  }
-  balMeter.append(balFill)
+  const balSub = el('span', 'c-bal-sub', noBalance
+    ? (quotaOnlyError(a) ? '不显示余额' : '读取失败')
+    : sizeNum > 0 ? `/ ${num(sizeNum)}` : `· ${a.packagesTotal ?? 0} 包`)
   const balTop = el('div', 'c-bal-top')
   balTop.append(balNum, balSub)
-  bal.append(balTop, balMeter)
+  bal.append(balTop)
+  if (!noBalance) {
+    const balMeter = el('div', 'c-bal-meter')
+    const balFill = el('span')
+    const balN = Number(a.balance) || 0
+    const pct = sizeNum > 0 ? Math.max(2, Math.min(100, (balN / sizeNum) * 100)) : (balN > 0 ? 100 : 2)
+    balFill.style.width = `${pct}%`
+    // 快到期的积分类似卡片：进度条末段用即将到期的颜色
+    const soonPkgs = (a.packages || []).filter((p) => tone(p.runsOutAt) !== '')
+    const soonBal = soonPkgs.reduce((s, p) => s + (Number(p.balance ?? p.remain) || 0), 0)
+    if (soonBal > 0 && balN > 0) {
+      const urgent = soonPkgs.some((p) => tone(p.runsOutAt) === 'urgent')
+      const soonColor = urgent ? 'var(--orange)' : 'color-mix(in srgb, var(--green) 55%, var(--orange))'
+      const longShare = Math.max(0, Math.min(100, ((balN - Math.min(soonBal, balN)) / balN) * 100))
+      balFill.style.background = `linear-gradient(90deg, var(--accent) 0%, var(--green) ${longShare}%, ${soonColor} ${longShare}%, ${soonColor} 100%)`
+      balMeter.title = `${num(soonBal)} 积分即将到期`
+    }
+    balMeter.append(balFill)
+    bal.append(balMeter)
+  }
 
   // 四个状态点：健康 / 签到 / 成长 / 旅行；绿=正常或已完成，橙=需注意，灰=未开始/未知
   const dots = el('div', 'c-dots')
-  const addDot = (cls, title) => { const d = el('span', `c-dot ${cls}`); d.title = title; d.dataset.tip = title; dots.append(d) }
-  addDot(a.error || a.health === 'error' ? 'warn' : a.health === 'ok' ? 'ok' : 'warn', a.error ? '登录异常' : a.health === 'ok' ? '可用' : a.healthNote || '待实测')
+  const addDot = (cls, title) => {
+    const d = el('span', `c-dot ${cls}`)
+    d.title = title
+    d.dataset.tip = title
+    d.setAttribute('role', 'img')
+    d.setAttribute('aria-label', title)
+    dots.append(d)
+  }
+  const hCls = quotaOnlyError(a) ? '' : a.error || a.health === 'error' ? 'warn' : a.health === 'ok' ? 'ok' : ''
+  addDot(hCls, quotaOnlyError(a) ? '不显示余额' : a.error ? '登录异常' : a.health === 'ok' ? '可用' : a.healthNote || '待实测')
   const signed = checkedToday(a)
   addDot(signed ? 'ok' : '', signed ? '已签到' : '未签到')
   const gs = growthState(a)
@@ -359,7 +397,9 @@ function compactRow(a, initialOpen = false) {
   const travelCls = tvDot?.state === 'traveling' ? 'ok' : tvDot?.dailyLimitReached ? 'ok' : ''
   addDot(travelCls, tvDot?.state === 'traveling' ? '旅行中' : tvDot?.dailyLimitReached ? '今日已达上限' : '可旅行')
 
-  const chev = el('span', 'c-chevron')
+  const chev = el('button', 'c-chevron')
+  chev.type = 'button'
+  chev.setAttribute('aria-label', '展开详情')
   chev.innerHTML = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 
   row.append(who, bal, dots, chev)
@@ -396,9 +436,18 @@ function compactRow(a, initialOpen = false) {
   const left = el('div', 'c-col')
   const dExp = days(a.expiresAt)
   const acct = sec('登录态')
-  const expRow = kv(el('span', null, a.expiresAt ? `到期 ${md(a.expiresAt)}` : '到期 —'), el('span', 'c-muted', dExp != null ? `剩 ${dExp} 天` : ''))
+  let expRow
+  if (quotaOnlyError(a)) {
+    expRow = kv(el('span', null, a.kind === 'api' ? 'API key 登录' : '桌面登录'), el('span', 'c-muted', '不显示余额'))
+  } else {
+    expRow = kv(
+      el('span', null, a.expiresAt ? `到期 ${md(a.expiresAt)}` : '到期 —'),
+      el('span', 'c-muted', dExp != null ? (dExp < 0 ? `已过期 ${-dExp} 天` : `剩 ${dExp} 天`) : ''),
+    )
+  }
   expRow.append(deleteButton(a, { compact: true }))
   acct.append(expRow)
+  if (a.error && !quotaOnlyError(a)) acct.append(kv(el('span', 'c-muted', a.error)))
   if (a.regionLabel || a.domain) acct.append(kv(el('span', 'c-muted', [a.regionLabel, a.domain].filter(Boolean).join(' · '))))
   left.append(acct)
 
@@ -429,7 +478,11 @@ function compactRow(a, initialOpen = false) {
 
   // 右：每日签到 / 成长 / 猫猫旅行（标题右侧直接是状态/动作，视觉统一）
   const right = el('div', 'c-col')
-  right.append(secAct('每日签到', 'checkin'))
+  const ckSec = secAct('每日签到', 'checkin')
+  const ckRow = checkinRowOf(a)
+  const ckAt = ckRow?.at || a.checkin?.at || (a.lastAction?.action === 'checkin' && a.lastAction?.ok ? Number(a.lastAction.at) || Date.parse(a.lastAction.atIso || '') : 0)
+  ckSec.append(el('div', 'c-muted', checkedToday(a) ? (ckAt ? `上次签到 · ${md(ckAt)}` : '今天已签到') : '今天还没签到'))
+  right.append(ckSec)
 
   const ts = a.taskStats
   const gr = secAct('成长', 'growth')
@@ -439,7 +492,9 @@ function compactRow(a, initialOpen = false) {
   ))
   for (const t of (a.tasks || []).filter((x) => !(x.target > 0 && x.current >= x.target)).slice(0, 3)) {
     const trow = el('div', 'c-task-row')
-    trow.append(el('span', 'c-task-name', t.title), el('span', 'c-task-meta', `${t.current}/${t.target}${t.reward ? ` · +${t.reward}` : ''}`))
+    trow.append(el('span', 'c-task-name', t.title))
+    if (t.manual) trow.append(el('span', 'c-manual', '需本人'))
+    trow.append(el('span', 'c-task-meta', `${t.current}/${t.target}${t.reward ? ` · +${t.reward}` : ''}`))
     gr.append(trow)
   }
   right.append(gr)
@@ -449,14 +504,18 @@ function compactRow(a, initialOpen = false) {
   grid.append(left, right)
   inner.append(grid)
   detail.append(inner)
+  detail.id = `detail-${Math.random().toString(36).slice(2, 9)}`
+  chev.setAttribute('aria-controls', detail.id)
   detail.setAttribute('aria-hidden', 'true')
 
   let open = !!initialOpen
   const apply = () => {
     detail.classList.toggle('open', open)
     detail.setAttribute('aria-hidden', String(!open))
+    detail.inert = !open
     row.setAttribute('aria-expanded', String(open))
-    chev.style.transform = open ? 'rotate(90deg)' : ''
+    chev.setAttribute('aria-expanded', String(open))
+    chev.setAttribute('aria-label', open ? '收起详情' : '展开详情')
   }
   row.addEventListener('click', (e) => {
     if (e.target.closest('button')) return
@@ -479,20 +538,32 @@ function paintAccounts() {
   const rows = accounts()
   document.getElementById('count').textContent = String(rows.length)
   host.className = density === 'compact' ? 'rows' : 'cards'
+  if (density === 'card' && firstPaint) host.classList.add('animate-in')
+  const hint = document.getElementById('density-hint')
+  if (hint) hint.textContent = density === 'compact' ? '状态点：健康 · 签到 · 成长 · 旅行' : ''
   if (!rows.length) {
     const empty = el('div', 'empty')
-    empty.append(el('strong', null, '还没有账号'), el('span', null, '用 wbkit_pool 导入导出文件，或在供应商页登录 WorkBuddy。'))
+    const filtered = tab !== 'all' && (V?.accounts?.length ?? 0) > 0
+    const tabLabel = TABS.find((t) => t.id === tab)?.label || tab
+    empty.append(
+      el('strong', null, filtered ? `「${tabLabel}」暂无账号` : '还没有账号'),
+      el('span', null, filtered ? '切回「全部」查看其他账号。' : '用 wbkit_pool 导入导出文件，或在供应商页登录 WorkBuddy。'),
+    )
     host.append(empty)
+    firstPaint = false
     return
   }
   rows.forEach((a, i) => {
     if (density === 'compact') {
-      const [r, d] = compactRow(a, i === 0)
+      const [r, d] = compactRow(a, i === 0 && window.innerWidth > 760)
       host.append(r, d)
     } else {
-      host.append(accountCard(a))
+      const card = accountCard(a)
+      card.style.setProperty('--i', String(Math.min(i, 6)))
+      host.append(card)
     }
   })
+  firstPaint = false
 }
 
 function paintControl() {
@@ -660,6 +731,8 @@ function paintTransfer() {
   importBtn.onclick = () => {
     const text = area.value.trim()
     if (!text) {
+      setOpen(true)
+      area.focus()
       sub.textContent = '先把导出 JSON 粘到上面的框里'
       return
     }
@@ -669,8 +742,10 @@ function paintTransfer() {
 }
 
 function paintFooter() {
-  document.getElementById('fetched').textContent = V?.generatedAt ? md(Date.parse(V.generatedAt)) : '—'
-  document.getElementById('stamp').textContent = V?.generatedAt ? `快照 ${md(Date.parse(V.generatedAt))}` : '还没有快照'
+  const fetched = document.getElementById('fetched')
+  if (fetched) fetched.textContent = V?.generatedAt ? md(Date.parse(V.generatedAt)) : '—'
+  const stamp = document.getElementById('stamp')
+  if (stamp) stamp.textContent = V?.generatedAt ? `快照 ${md(Date.parse(V.generatedAt))}` : '还没有快照'
 }
 
 async function boot() {
